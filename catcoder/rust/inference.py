@@ -10,10 +10,12 @@ except ImportError:
 try:
     from vllm import LLM, SamplingParams
 except ImportError:
-    print('Please install the vllm package')
+    LLM = None
+    SamplingParams = None
 
-if os.path.exists('.env'):
-    load_dotenv('.env', override=True)
+env_path = os.path.join(os.path.dirname(__file__), '..', '.env')
+if os.path.exists(env_path):
+    load_dotenv(env_path, override=True)
 
 class Model:
     def __init__(self, model_id: str, temp: float, top_p: float, **kwargs):
@@ -41,12 +43,11 @@ class Model:
     
 class OpenAIModel(Model):
     def __init__(self, model_id='gpt-3.5', temp=0.6, top_p=0.7, **kwargs):
-        assert model_id in ['gpt-3.5', 'gpt-4'], 'Use a valid model id: gpt-3.5, gpt-4'
         full_ids = {
             'gpt-3.5': 'gpt-3.5-turbo-0125',
             'gpt-4': 'gpt-4-turbo-preview',
         }
-        super().__init__(full_ids[model_id], temp, top_p)
+        super().__init__(full_ids.get(model_id, model_id), temp, top_p)
         self.client = OpenAI(api_key=os.environ['OPENAI_API_KEY'], 
                              base_url=os.environ['OPENAI_BASE_URL'])
         
@@ -81,6 +82,8 @@ class VllmModel(Model):
                  **kwargs
                  ):
         super().__init__(model_id, temp, top_p)
+        if LLM is None or SamplingParams is None:
+            raise RuntimeError('vLLM is required for local model inference.')
         if gpu_ordinals is not None:
             os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(map(str, gpu_ordinals))
             num_gpus = min(num_gpus, len(gpu_ordinals))

@@ -7,11 +7,11 @@
 
 ## Basic Requirements
 
-- Linux
 - Python 3.10+
-- NVIDIA GPUs (with enough VRAM for LLMs)
-- Install Defects4J and its dependencies (please refer to the instructions at https://defects4j.org/)
-- Install Rust, Cargo and rust-analyzer (by running `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` and then `rustup component add rust-analyzer`)
+- Linux and an NVIDIA GPU with sufficient VRAM are required for local vLLM inference.
+- Windows can be used for OpenAI API inference with the pre-generated datasets; no local LLM GPU is required.
+- Install Defects4J and its dependencies (please refer to the instructions at https://defects4j.org/).
+- Install Rust, Cargo and rust-analyzer (by running `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` and then `rustup component add rust-analyzer`).
 
 ## Installation
 
@@ -22,6 +22,31 @@
 - To use CatCoder's code for further research, it has to be configured in addition to the previous steps:
     - cd into `catcoder/tools/java`, and run `python setup.py install`.
     - cd into `catcoder/tools/intellirust`, and run `./configure && cargo cmd install`.
+
+## Windows Setup with the OpenAI API
+
+From PowerShell in the repository root, create a Python environment and install the dependencies:
+
+```powershell
+cd catcoder
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install --upgrade pip
+.\.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Set `OPENAI_API_KEY` in `catcoder/.env`. `OPENAI_BASE_URL` is prefilled for the official OpenAI API; change it if using an OpenAI-compatible provider. Do not commit `.env`.
+
+The evaluation scripts default to a local vLLM server. To use the API, in the chosen language's `evaluation.py`, change its `__main__` model line to `model = OpenAIModel("YOUR_MODEL_ID")`. The scripts already import `OpenAIModel`; its argument can be an API model ID. Running an evaluation sends prompts to the configured provider and may incur charges.
+
+After editing the model line, run the benchmark from its language directory with the environment's Python, for example:
+
+```powershell
+cd .\java
+& ..\.venv\Scripts\python.exe evaluation.py
+```
+
+The default dependency list omits vLLM so it can be installed on Windows. For local vLLM inference on a supported Linux/NVIDIA setup, install `requirements-vllm.txt` instead.
 
 ## Usage
 
