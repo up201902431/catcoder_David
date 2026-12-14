@@ -30,3 +30,38 @@
 - For further research:
     - The benchmark datasets are located at `catcoder/{java|rust}/datasets`.
     - `catcoder/tools`, `catcoder/{java|rust}/retrieve_relevant_code.py` and `catcoder/{java|rust}/extract_type_context.py` contain the implementation of CatCoder.
+
+## Java RQ1 setup
+
+The Java benchmark is already included in `catcoder/java/dataset/javaeval`.
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+export PATH="$JAVA_HOME/bin:/home/azureuser/tools/defects4j/framework/bin:$PATH"
+export TZ=America/Los_Angeles
+
+cd catcoder_David/catcoder/java
+../.venv/bin/python run_rq1_java.py --provider deepseek --method all
+```
+
+Set `DEEPSEEK_API_KEY` in the shell before running the command. The key is not
+stored in the repository. You can optionally set `DEEPSEEK_BASE_URL` to override
+the default `https://api.deepseek.com`.
+
+The runner defaults to 10 samples per task and reports `compile@1/3/5` and
+`pass@1/3/5` for all 199 Java tasks. Use `--n 1 --k 1` for a small smoke run,
+plus `--limit 1` to restrict that run to one task. Pass `--method catcoder` to
+run a single method. The default model ID is
+`deepseek-chat`; override it with `--model-id` if the DeepSeek console specifies
+a different ID.
+
+To prepare the prompts for all four RQ1 methods without calling an LLM:
+
+```bash
+cd catcoder_David/catcoder/java
+../.venv/bin/python prepare_rq1_prompts.py
+```
+
+This writes 199 prompts per method as JSONL files under
+`catcoder/java/generated_prompts/rq1/`. The benchmark's precomputed retrieval
+and type-context fields are used to match the released RQ1 setup.

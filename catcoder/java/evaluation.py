@@ -189,6 +189,20 @@ class JavaEvalWithoutRetrieval(JavaEval):
         }
 
 if __name__ == '__main__':
-    model = VllmClientModel('codellama-13b')
-    benchmark = JavaEvalCatCoder(model, n=10, cache=False)
+    model_id = os.environ.get('CATCODER_MODEL_ID', 'codellama-13b')
+    port = int(os.environ.get('CATCODER_VLLM_PORT', '3000'))
+    n = int(os.environ.get('CATCODER_N', '10'))
+    method = os.environ.get('CATCODER_METHOD', 'catcoder').lower()
+    model = VllmClientModel(model_id, port=port)
+    benchmarks = {
+        'catcoder': JavaEvalCatCoder,
+        'infile': JavaEvalInFile,
+        'repocoder': JavaEvalRepoCoder,
+        'vanilla': JavaEvalVanilla,
+        'without-context': JavaEvalWithoutContext,
+        'without-retrieval': JavaEvalWithoutRetrieval,
+    }
+    if method not in benchmarks:
+        raise ValueError(f'Unknown CATCODER_METHOD={method}')
+    benchmark = benchmarks[method](model, n=n, cache=False)
     benchmark.evaluate()

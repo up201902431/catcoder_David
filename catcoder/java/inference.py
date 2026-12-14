@@ -10,7 +10,8 @@ except ImportError:
 try:
     from vllm import LLM, SamplingParams
 except ImportError:
-    print('Please install the vllm package')
+    LLM = None
+    SamplingParams = None
 
 if os.path.exists('.env'):
     load_dotenv('.env', override=True)
@@ -31,6 +32,8 @@ class Model:
 
     @staticmethod
     def new(**kwargs) -> 'Model':
+        if kwargs.get('provider') == 'deepseek':
+            return DeepSeekModel(**kwargs)
         if 'gpt' in kwargs['model_id']:
             return OpenAIModel(**kwargs)
         else:
@@ -39,16 +42,10 @@ class Model:
             else:
                 return VllmModel(**kwargs)
     
-class OpenAIModel(Model):
-    def __init__(self, model_id='gpt-3.5', temp=0.6, top_p=0.7, **kwargs):
-        assert model_id in ['gpt-3.5', 'gpt-4'], 'Use a valid model id: gpt-3.5, gpt-4'
-        full_ids = {
-            'gpt-3.5': 'gpt-3.5-turbo-0125',
-            'gpt-4': 'gpt-4-turbo-preview',
-        }
-        super().__init__(full_ids[model_id], temp, top_p)
-        self.client = OpenAI(api_key=os.environ['OPENAI_API_KEY'], 
-                             base_url=os.environ['OPENAI_BASE_URL'])
+class OpenAICompatibleModel(Model):
+    def __init__(self, model_id, api_key, base_url, temp=0.6, top_p=0.7):
+        super().__init__(model_id, temp, top_p)
+        self.client = OpenAI(api_key=api_key, base_url=base_url)
         
     @backoff.on_exception(backoff.expo, RateLimitError)
     def infer(self, prompt: str) -> str:
@@ -69,6 +66,42 @@ class OpenAIModel(Model):
                 ans += content
         return ans
 
+
+class OpenAIModel(OpenAICompatibleModel):
+    def __init__(self, model_id='gpt-3.5', temp=0.6, top_p=0.7, **kwargs):
+        full_ids = {
+            'gpt-3.5': 'gpt-3.5-turbo-0125',
+            'gpt-4': 'gpt-4-turbo-preview',
+        }
+        if model_id not in full_ids:
+            raise ValueError(f'Unsupported OpenAI model alias: {model_id}')
+        super().__init__(
+            model_id=full_ids[model_id],
+            api_key=os.environ['OPENAI_API_KEY'],
+            base_url=os.environ['OPENAI_BASE_URL'],
+            temp=temp,
+            top_p=top_p,
+        )
+
+
+class DeepSeekModel(OpenAICompatibleModel):
+    def __init__(self, model_id='deepseek-chat', temp=0.6, top_p=0.7, **kwargs):
+        api_key = os.environ.get('DEEPSEEK_API_KEY')
+        if not api_key:
+            raise RuntimeError(
+                'Set DEEPSEEK_API_KEY in the environment before using DeepSeek.'
+            )
+        super().__init__(
+            model_id=model_id,
+            api_key=api_key,
+            base_url=os.environ.get(
+                'DEEPSEEK_BASE_URL', 'https://api.deepseek.com'
+            ),
+            temp=temp,
+            top_p=top_p,
+        )
+
+
 class VllmModel(Model):
     def __init__(self, model_id: str, model_path: str, 
                  temp=0.6, 
@@ -80,6 +113,8 @@ class VllmModel(Model):
                  quantization: str=None,
                  **kwargs
                  ):
+        if LLM is None or SamplingParams is None:
+            raise RuntimeError('Install the vllm package to use VllmModel.')
         super().__init__(model_id, temp, top_p)
         if gpu_ordinals is not None:
             os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(map(str, gpu_ordinals))
