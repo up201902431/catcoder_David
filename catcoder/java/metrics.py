@@ -1,5 +1,6 @@
 import multiprocessing as mp
 import numpy as np
+import time
 
 from functools import lru_cache
 
@@ -17,7 +18,14 @@ class Metric:
         raise NotImplementedError()
 
 class CratePassK(Metric):
-    def __init__(self, n: int, k: int | list[int], fn_codes: list[list[str]], data):
+    def __init__(
+        self,
+        n: int,
+        k: int | list[int],
+        fn_codes: list[list[str]],
+        data,
+        workers: int = 2,
+    ):
         self.n = n
         if isinstance(k, int):
             self.k = [k]
@@ -28,6 +36,9 @@ class CratePassK(Metric):
         self.data = data
         self.fn_codes = fn_codes
         self.case_cnt = len(self.fn_codes)
+        if workers < 1:
+            raise ValueError('workers must be at least 1')
+        self.workers = workers
 
     def _run_adapter_mp(self, data):
         with TestAdapter(data) as adapter:
@@ -43,7 +54,8 @@ class CratePassK(Metric):
             _data = data.copy()
             _data['focal_fn_full'] = code
             args.append(_data)
-        results = mp.Pool(50).map(self._run_adapter_mp, args)
+        with mp.Pool(processes=self.workers) as pool:
+            results = pool.map(self._run_adapter_mp, args)
         compiles = sum([r[0] for r in results])
         passes = sum([r[1] for r in results])
         
@@ -58,15 +70,30 @@ class CratePassK(Metric):
         pass_k = []
         compile_k = []
         for i in range(self.case_cnt):
-            print(f'Testing case {i}')
+            task_id = self.data[i].get('task_id', i)
+            print(
+                f'Testing task {i + 1}/{self.case_cnt} ({task_id}) '
+                f'with {self.n} generated samples...',
+                flush=True,
+            )
+            started_at = time.monotonic()
             fn_codes = self.fn_codes[i]
             assert len(fn_codes) == self.n
             cc, pc = self._compile_pass_cnt(self.data[i], fn_codes)
-            print(f'{pc}/{self.n} passed, {cc}/{self.n} compiled.')
+            print(
+                f'Task {i + 1}/{self.case_cnt} complete in '
+                f'{time.monotonic() - started_at:.1f}s: '
+                f'{pc}/{self.n} passed, {cc}/{self.n} compiled.',
+                flush=True,
+            )
             pass_k.append([pass_at_k(self.n, pc, _k) for _k in self.k])
             compile_k.append([pass_at_k(self.n, cc, _k) for _k in self.k])
             for idx, _k in enumerate(self.k):
-                print(f'Pass@{_k}: {pass_k[-1][idx]}, Compile@{_k}: {compile_k[-1][idx]}')
+                print(
+                    f'Pass@{_k}: {pass_k[-1][idx]}, '
+                    f'Compile@{_k}: {compile_k[-1][idx]}',
+                    flush=True,
+                )
         return np.mean(pass_k, axis=0), np.mean(compile_k, axis=0)
     
     def __str__(self) -> str:

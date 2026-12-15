@@ -55,6 +55,11 @@ run a single method. The default model ID is
 `deepseek-chat`; override it with `--model-id` if the DeepSeek console specifies
 a different ID.
 
+Progress is flushed as each sample is generated and each task is compiled and
+tested, so the detached process log can be followed with `tail -f`.
+With `--cache`, completed generations are checkpointed after each task and
+reused after interruption; Defects4J validation uses two workers by default.
+
 To prepare the prompts for all four RQ1 methods without calling an LLM:
 
 ```bash

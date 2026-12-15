@@ -25,6 +25,12 @@ def main() -> None:
     parser.add_argument('--n', type=int, default=10)
     parser.add_argument('--k', nargs='+', type=int, default=[1, 3, 5])
     parser.add_argument(
+        '--workers',
+        type=int,
+        default=2,
+        help='Concurrent Defects4J compile/test workers.',
+    )
+    parser.add_argument(
         '--limit',
         type=int,
         help='Evaluate only the first N Java tasks (useful for a small smoke run).',
@@ -36,6 +42,8 @@ def main() -> None:
         parser.error('--n must be positive and each --k value must be in [1, n]')
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
+    if args.workers < 1:
+        parser.error('--workers must be positive')
 
     methods = {
         'catcoder': JavaEvalCatCoder,
@@ -53,8 +61,13 @@ def main() -> None:
     else:
         model = VllmClientModel(model_id, port=args.port)
     for method in selected:
-        print(f'Running Java RQ1 pass@{args.k}: {method} with n={args.n}')
-        benchmark = methods[method](model, n=args.n, cache=args.cache)
+        print(
+            f'Running Java RQ1 pass@{args.k}: {method} with n={args.n}',
+            flush=True,
+        )
+        benchmark = methods[method](
+            model, n=args.n, cache=args.cache, workers=args.workers
+        )
         benchmark.k = args.k
         if args.limit is not None:
             benchmark.data = benchmark.data.select(

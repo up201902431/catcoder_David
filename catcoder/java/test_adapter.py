@@ -35,7 +35,7 @@ class Defects4J:
 
     def checkout(self):
         cmd = f'defects4j checkout -p {self.proj} -v {self.bid}f -w {self.work_dir}'
-        res, out, err = run_command(cmd)
+        res, out, err = run_command(cmd, timeout=200)
         if not res:
             print(f'stdout:\n{out}')
             print(f'stderr:\n{err}')
