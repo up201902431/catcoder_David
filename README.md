@@ -70,3 +70,30 @@ cd catcoder_David/catcoder/java
 This writes 199 prompts per method as JSONL files under
 `catcoder/java/generated_prompts/rq1/`. The benchmark's precomputed retrieval
 and type-context fields are used to match the released RQ1 setup.
+
+To compare CatCoder with target-class Javadoc descriptions on one task per
+Java project, using 10 samples per task:
+
+```bash
+cd catcoder_David/catcoder/java
+../.venv/bin/python run_javadoc_pilot.py --prepare-only
+../.venv/bin/python run_javadoc_pilot.py
+```
+
+The pilot reuses the completed CatCoder results as its baseline, checkpoints
+generated samples and task-level test results, and writes its report under
+`catcoder/java/results/javaeval_javadoc_pilot/`. It requires local Javadocs at
+`javadocs/repos/` and a configured DeepSeek API key.
+
+To extend the comparison to all 199 tasks after the pilot:
+
+```bash
+../.venv/bin/python run_javadoc_pilot.py --all-tasks --prepare-only
+../.venv/bin/python run_javadoc_pilot.py --all-tasks
+```
+
+When the 14-task pilot checkpoint is present, the full run reuses it, plus
+original CatCoder outputs and metrics for tasks without usable Javadocs. If the
+pilot checkpoint is absent, those documented tasks are generated in the full
+run. Progress is checkpointed under
+`catcoder/java/results/javaeval_javadoc_full/`.
