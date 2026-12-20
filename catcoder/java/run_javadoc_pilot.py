@@ -19,9 +19,9 @@ from util import PROJ2PACKAGE, build_prompt, fix_fragmented_code, remove_markdow
 ROOT = Path(__file__).resolve().parents[2]
 JAVA_DIR = Path(__file__).resolve().parent
 DATASET_DIR = JAVA_DIR / 'dataset' / 'javaeval'
-JAVADOCS_DIR = ROOT / 'javadocs' / 'repos'
-PILOT_RESULTS_DIR = JAVA_DIR / 'results' / 'javaeval_javadoc_pilot'
-FULL_RESULTS_DIR = JAVA_DIR / 'results' / 'javaeval_javadoc_full'
+JAVADOCS_DIR = ROOT / 'javadocs'
+PILOT_RESULTS_DIR = JAVA_DIR / 'results' / 'javaeval_javadoc_prefixed_pilot'
+FULL_RESULTS_DIR = JAVA_DIR / 'results' / 'javaeval_javadoc_prefixed_full'
 BASELINE_CACHE = JAVA_DIR / 'results' / 'javaeval_xc' / (
     'deepseek-chat_temp0.6_topp0.7_n10.json'
 )
@@ -93,7 +93,7 @@ def class_javadoc_path(row):
     relative_class_path = source_path.split(marker, 1)[1]
     return (
         JAVADOCS_DIR
-        / f'{project}-{row["bug_id"]}-fixed'
+        / f'{project}-{row["bug_id"]}-prefixed'
         / 'javadoc'
         / package_path
         / Path(relative_class_path).with_suffix('.html')
@@ -113,7 +113,7 @@ def package_javadoc_path(row):
     relative_class_path = Path(source_path.split(marker, 1)[1])
     return (
         JAVADOCS_DIR
-        / f'{project}-{row["bug_id"]}-fixed'
+        / f'{project}-{row["bug_id"]}-prefixed'
         / 'javadoc'
         / package_path
         / relative_class_path.parent
@@ -135,6 +135,21 @@ def describe_task_javadoc(row):
             return 'package', package_page, description
 
     return 'unavailable', None, ''
+
+
+def class_fqn(row):
+    package_path = PROJ2PACKAGE[row['package']].replace('.', '/')
+    source_path = row['path'].replace('\\', '/')
+    marker = package_path + '/'
+    if marker not in source_path:
+        raise ValueError(
+            f'Cannot map Java source path to package for {row["task_id"]}: '
+            f'{source_path}'
+        )
+    relative_class_path = Path(source_path.split(marker, 1)[1])
+    return '.'.join(
+        [PROJ2PACKAGE[row['package']], *relative_class_path.with_suffix('').parts]
+    )
 
 
 def select_tasks(dataset):
@@ -177,9 +192,7 @@ def select_tasks(dataset):
             'path': row['path'],
             'focal_fn_name': row['focal_fn_name'],
             'class_name': Path(row['path']).stem,
-            'class_fqn': (
-                f'{PROJ2PACKAGE[project]}.{Path(row["path"]).stem}'
-            ),
+            'class_fqn': class_fqn(row),
             'javadoc_kind': source_kind,
             'javadoc_path': str(page.relative_to(ROOT)),
             'javadoc': description,
@@ -201,9 +214,7 @@ def select_all_tasks(dataset):
             'path': row['path'],
             'focal_fn_name': row['focal_fn_name'],
             'class_name': Path(row['path']).stem,
-            'class_fqn': (
-                f'{PROJ2PACKAGE[project]}.{Path(row["path"]).stem}'
-            ),
+            'class_fqn': class_fqn(row),
             'javadoc_kind': source_kind,
             'javadoc_path': str(page.relative_to(ROOT)) if page else None,
             'javadoc': description,

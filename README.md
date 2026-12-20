@@ -82,8 +82,10 @@ cd catcoder_David/catcoder/java
 
 The pilot reuses the completed CatCoder results as its baseline, checkpoints
 generated samples and task-level test results, and writes its report under
-`catcoder/java/results/javaeval_javadoc_pilot/`. It requires local Javadocs at
-`javadocs/repos/` and a configured DeepSeek API key.
+`catcoder/java/results/javaeval_javadoc_prefixed_pilot/`. It requires local
+Javadocs generated from target-removed repositories at
+`javadocs/<project>-<bug>-prefixed/javadoc/` and a configured DeepSeek API key.
+The previous results under `javaeval_javadoc_pilot/` remain unchanged.
 
 To extend the comparison to all 199 tasks after the pilot:
 
@@ -92,8 +94,9 @@ To extend the comparison to all 199 tasks after the pilot:
 ../.venv/bin/python run_javadoc_pilot.py --all-tasks
 ```
 
-When the 14-task pilot checkpoint is present, the full run reuses it, plus
-original CatCoder outputs and metrics for tasks without usable Javadocs. If the
-pilot checkpoint is absent, those documented tasks are generated in the full
-run. Progress is checkpointed under
-`catcoder/java/results/javaeval_javadoc_full/`.
+When the 14-task prefixed-Javadoc pilot checkpoint is present, the full run
+reuses it, plus original CatCoder outputs and metrics for tasks without usable
+Javadocs. If the pilot checkpoint is absent, documented tasks are generated in
+the full run. Progress and the report are written under
+`catcoder/java/results/javaeval_javadoc_prefixed_full/`; the earlier
+`javaeval_javadoc_full/` results are not overwritten.
